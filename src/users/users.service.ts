@@ -1,33 +1,34 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { ProfileService } from 'src/profile/profile.service';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly profileService: ProfileService) {}
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+  ) {}
 
-  findProfile(userId: string) {
-    return this.profileService.getUserProfile(userId);
-  }
-
-  create(createUserDto: CreateUserDto) {
-    return 'This action adds a new user';
+  create(dto: CreateUserDto) {
+    const user = this.userRepo.create(dto);
+    return this.userRepo.save(user);
   }
 
   findAll() {
-    return ['user1', 'user2', 'user3'];
+    return this.userRepo.find();
   }
 
   findOne(id: number) {
-    return `This action returns a #${id} user`;
+    return this.userRepo.findOneBy({ id });
   }
 
-  update(id: number, updateUserDto: UpdateUserDto) {
-    return `This action updates a #${id} user`;
+  update(id: number, dto: Partial<CreateUserDto>) {
+    return this.userRepo.update(id, dto);
   }
 
   remove(id: number) {
-    return `This action removes a #${id} user`;
+    return this.userRepo.delete(id);
   }
 }

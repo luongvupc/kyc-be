@@ -4,9 +4,20 @@ import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { User } from './users/entities/user.entity';
 import { ProfileModule } from './profile/profile.module';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 @Module({
-  imports: [UsersModule, ProfileModule],
+  imports: [UsersModule, ProfileModule, TypeOrmModule.forRoot({
+    type: 'postgres',
+    host: 'localhost',
+    port: 5432,
+    username: 'postgres',
+    password: 'root',
+    database: 'nestjs',
+    entities: [User],
+    synchronize: true,
+    autoLoadEntities: true,
+  })],
   controllers: [AppController],
   providers: [AppService],
 })

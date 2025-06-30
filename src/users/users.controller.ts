@@ -21,10 +21,8 @@ export class UsersController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Query('name') name: string) {
-    console.log('Received query parameters:', { id, name });
-    const nameDisplay = name || 'not provided';
-    return `User with ID ${id} and name ${nameDisplay}`;
+  findOne(@Param('id') id: string) {
+    return this.usersService.findOne(+id);
   }
 
   @Patch(':id')
