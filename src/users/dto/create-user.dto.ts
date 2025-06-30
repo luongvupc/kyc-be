@@ -1,4 +1,9 @@
-import { IsNotEmpty, IsString, IsEmail } from 'class-validator';
+import { IsNotEmpty, IsString, IsEmail, IsEnum } from 'class-validator';
+
+enum UserRole {
+  ADMIN = 'admin',
+  USER = 'user',
+};
 
 export class CreateUserDto {
   @IsString()
@@ -8,4 +13,8 @@ export class CreateUserDto {
   @IsEmail()
   @IsNotEmpty()
   email: string;
+
+  @IsEnum(UserRole)
+  @IsNotEmpty()
+  role: UserRole;
 }
