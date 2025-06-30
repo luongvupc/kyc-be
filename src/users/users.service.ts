@@ -1,9 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ProfileService } from 'src/profile/profile.service';
 
 @Injectable()
 export class UsersService {
+  constructor(private readonly profileService: ProfileService) {}
+
+  findProfile(userId: string) {
+    return this.profileService.getUserProfile(userId);
+  }
+
   create(createUserDto: CreateUserDto) {
     return 'This action adds a new user';
   }
