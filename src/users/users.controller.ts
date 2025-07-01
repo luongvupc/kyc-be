@@ -22,24 +22,36 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(+id);
-  }
-
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.update(+id, updateUserDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(+id);
-  }
-
   @UseGuards(JwtAuthGuard)
   @Get('secure')
   secureRoute() {
     return 'This route is protected!';
-}
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: string) {
+    const userId = parseInt(id, 10);
+    if (isNaN(userId)) {
+      throw new Error('Invalid user ID');
+    }
+    return this.usersService.findOne(userId);
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
+    const userId = parseInt(id, 10);
+    if (isNaN(userId)) {
+      throw new Error('Invalid user ID');
+    }
+    return this.usersService.update(userId, updateUserDto);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    const userId = parseInt(id, 10);
+    if (isNaN(userId)) {
+      throw new Error('Invalid user ID');
+    }
+    return this.usersService.remove(userId);
+  }
 }
