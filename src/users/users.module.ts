@@ -5,9 +5,10 @@ import { ProfileModule } from '../profile/profile.module';
 import { User } from './entities/user.entity';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
+import { KycModule } from 'src/kyc/kyc.module';
 
 @Module({
-  imports: [ProfileModule, TypeOrmModule.forFeature([User]), AuthModule],
+  imports: [ProfileModule, TypeOrmModule.forFeature([User]), AuthModule, KycModule],
   controllers: [UsersController],
   providers: [UsersService],
 })

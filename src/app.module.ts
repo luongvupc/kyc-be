@@ -6,6 +6,7 @@ import { User } from './users/entities/user.entity';
 import { ProfileModule } from './profile/profile.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { KycModule } from './kyc/kyc.module';
 
 @Module({
   imports: [UsersModule, ProfileModule, TypeOrmModule.forRoot({
@@ -18,7 +19,7 @@ import { AuthModule } from './auth/auth.module';
     entities: [User],
     synchronize: true,
     autoLoadEntities: true,
-  }), AuthModule],
+  }), AuthModule, KycModule],
   controllers: [AppController],
   providers: [AppService],
 })

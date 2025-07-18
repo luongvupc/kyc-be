@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
+import { KycGuard } from 'src/kyc/kyc.guard';
 
 @Controller('users')
 export class UsersController {
@@ -33,6 +34,12 @@ export class UsersController {
   @Get('secure')
   secureRoute() {
     return 'This route is protected!';
+  }
+
+  @UseGuards(JwtAuthGuard, KycGuard)
+  @Get('sensitive-data')
+  kycRoute() {
+    return 'KYC route is protected!';
   }
 
   @Get(':id')
