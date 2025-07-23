@@ -73,5 +73,11 @@ import {
     async reject(@Param('id') id: number) {
       return this.kycService.updateStatus(id, 'rejected');
     }
+
+    @UseGuards(JwtAuthGuard)
+    @Get('sumsub-token')
+    async sumsubToken(@Req() req: Request) {
+      return this.kycService.getSumsubToken();
+    }
   }
   

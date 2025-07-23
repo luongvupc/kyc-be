@@ -3,6 +3,11 @@ import { Kyc } from './entities/kyc.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { NotFoundException } from '@nestjs/common';
+import * as dotenv from 'dotenv';
+import * as crypto from 'crypto';
+import { HttpService } from '@nestjs/axios';
+import { firstValueFrom } from 'rxjs';
+dotenv.config();
 
 @Injectable()
 export class KycService {
@@ -10,6 +15,7 @@ export class KycService {
     constructor(
         @InjectRepository(Kyc)
         private readonly kycRepo: Repository<Kyc>,
+        private readonly httpService: HttpService,
         ) {}
 
         async submitKyc(
@@ -59,4 +65,57 @@ export class KycService {
         kyc.status = status;
         return this.kycRepo.save(kyc);
       } 
+
+    async getSumsubToken() {
+        const appToken = process.env.SUMSUB_APP_TOKEN!;
+        const secretKey = process.env.SUMSUB_SECRET_KEY!;
+
+        const ts = Math.floor(Date.now() / 1000).toString();
+        const userId = 'vu-test-' + Date.now();
+
+        const payload = {
+            userId,
+            ttlInSecs: 600,
+            levelName: 'id-and-liveness',
+        };
+
+        const bodyString = JSON.stringify(payload);
+
+        // (must follow: <ts><method><path><body>)
+        const method = 'POST';
+        const path = '/resources/accessTokens/sdk';
+        const stringToSign = ts + method + path + bodyString;
+        const signature = crypto.createHmac('sha256', secretKey).update(stringToSign).digest('hex');
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-App-Token': appToken,
+            'X-App-Access-Ts': ts,
+            'X-App-Access-Sig': signature,
+        };
+        console.log('ts:', ts);
+        console.log('bodyString:', bodyString);
+        console.log('stringToSign:', ts + bodyString);
+        console.log('signature:', signature);
+        const response = await firstValueFrom(
+            this.httpService.request({
+                url: 'https://api.sumsub.com/resources/accessTokens/sdk',
+                method: 'POST',
+                headers: {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Content-Length': Buffer.byteLength(bodyString),
+                'X-App-Token': appToken,
+                'X-App-Access-Ts': ts,
+                'X-App-Access-Sig': signature,
+                },
+                data: bodyString,
+                transformRequest: [(data) => data], // ngăn axios tự stringify lần nữa
+            }),
+        );
+        
+        return {
+            token: response.data.token,
+            ttl: response.data.ttl,
+        };
+    }
 }
