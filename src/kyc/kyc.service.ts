@@ -7,6 +7,7 @@ import * as dotenv from 'dotenv';
 import * as crypto from 'crypto';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
+import * as bodyParser from 'body-parser';
 dotenv.config();
 
 @Injectable()
@@ -117,5 +118,30 @@ export class KycService {
             token: response.data.token,
             ttl: response.data.ttl,
         };
+    }
+
+
+    async checkDigest(req: any, secretKey: string) {
+        const algoMap: Record<string, string> = {
+            'hmac_sha1_hex': 'sha1',
+            'hmac_sha256_hex': 'sha256',
+            'hmac_sha512_hex': 'sha512',
+        };
+
+        // Express headers are lowercase
+        const algo = algoMap[(req.headers['x-payload-digest-alg'] || '').toLowerCase()];
+        if (!algo) {
+            throw new Error('Unsupported algorithm');
+        }
+        const calculatedDigest = crypto
+            .createHmac(algo, secretKey)
+            .update(req.body) // req.body is Buffer if using bodyParser.raw
+            .digest('hex');
+
+        return calculatedDigest === req.headers['x-payload-digest'];
+    }
+
+    async handleSumsubWebhook(rawBody: Buffer, headers: any) {
+        
     }
 }

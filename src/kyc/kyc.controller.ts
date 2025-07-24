@@ -19,7 +19,8 @@ import {
   import { Request } from 'express';
   import { RolesGuard } from '../auth/roles.guard';
   import { Roles } from '../auth/roles.decorator';
-  
+  import * as crypto from 'crypto';
+
   @Controller('kyc')
   export class KycController {
     constructor(private readonly kycService: KycService) {}
@@ -78,6 +79,16 @@ import {
     @Get('sumsub-token')
     async sumsubToken(@Req() req: Request) {
       return this.kycService.getSumsubToken();
+    }
+
+    @Post('webhook')
+    async sumsubWebhook(@Req() req: Request) {
+      const isValid = this.kycService.checkDigest(req, process.env.SUMSUB_SECRET_KEY!);
+      if (!isValid) {
+        return { status: 'forbidden' };
+      }
+      const body = JSON.parse(req.body.toString());
+      return this.kycService.handleSumsubWebhook(body, req.headers);
     }
   }
   

@@ -118,3 +118,11 @@ Start BE
   cd ../kyc-fe
   python3 -m http.server 9889
 ```
+
+Start ngrok for testing webhook
+
+```
+  ngrok http 3000
+```
+
+and copy the URL like https://1896291a25f2.ngrok-free.app and paste to Sumsub's webhook for testing.
