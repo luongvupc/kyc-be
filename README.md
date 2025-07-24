@@ -103,3 +103,18 @@ Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
 ```
   npm install class-validator class-transformer
 ```
+
+# For the demo
+
+Start FE for KYC:
+
+```
+  npm run start:dev
+```
+
+Start BE
+
+```
+  cd ../kyc-fe
+  python3 -m http.server 9889
+```
