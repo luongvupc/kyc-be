@@ -67,15 +67,21 @@ export class KycService {
         return this.kycRepo.save(kyc);
       } 
 
-    async getSumsubToken() {
+    async getSumsubToken(userId: number) {
+        // Initialize KYC record if not exists
+        let kyc = await this.kycRepo.findOne({ where: { user: { id: userId } }, relations: ['user'] });
+        if (!kyc) {
+            kyc = this.kycRepo.create({ user: { id: userId }, status: 'pending' });
+            await this.kycRepo.save(kyc);
+        }
+
         const appToken = process.env.SUMSUB_APP_TOKEN!;
         const secretKey = process.env.SUMSUB_SECRET_KEY!;
 
         const ts = Math.floor(Date.now() / 1000).toString();
-        const userId = 'vu-test-' + Date.now();
-
+        // Use userId as externalUserId for Sumsub
         const payload = {
-            userId,
+            userId: String(userId),
             ttlInSecs: 600,
             levelName: 'id-and-liveness',
         };
@@ -141,7 +147,37 @@ export class KycService {
         return calculatedDigest === req.headers['x-payload-digest'];
     }
 
-    async handleSumsubWebhook(rawBody: Buffer, headers: any) {
-        
+    async handleSumsubWebhook(body: any, headers: any) {
+        // Extract relevant fields from webhook
+        const { externalUserId, applicantId, reviewResult, type } = body;
+        if (type !== 'applicantReviewed' || !externalUserId || !reviewResult) {
+            return { status: 'ignored' };
+        }
+
+        // Map reviewAnswer to status
+        let newStatus: 'approved' | 'rejected' | undefined;
+        if (reviewResult.reviewAnswer === 'GREEN') newStatus = 'approved';
+        else if (reviewResult.reviewAnswer === 'RED') newStatus = 'rejected';
+        else newStatus = undefined;
+
+        // Find KYC record by userId
+        const kyc = await this.kycRepo.findOne({
+            where: { user: { id: Number(externalUserId) } },
+            relations: ['user'],
+        });
+        if (!kyc) {
+            return { status: 'not-found' };
+        }
+
+        // Update KYC fields
+        kyc.status = newStatus ?? kyc.status;
+        kyc.applicantId = applicantId;
+        kyc.reviewAnswer = reviewResult.reviewAnswer;
+        kyc.reviewRejectType = reviewResult.reviewRejectType;
+        kyc.reviewRejectReason = reviewResult.reviewRejectReason;
+        kyc.webhookPayload = body;
+        await this.kycRepo.save(kyc);
+
+        return { status: 'updated', kycId: kyc.id, newStatus };
     }
 }

@@ -10,10 +10,10 @@ export class Kyc {
   @JoinColumn()
   user: User;
 
-  @Column()
+  @Column({ nullable: true })
   fullName: string;
 
-  @Column()
+  @Column({ nullable: true})
   idNumber: string;
 
   @Column({ nullable: true })
@@ -24,4 +24,19 @@ export class Kyc {
 
   @Column({ default: 'pending' }) // 'pending' | 'approved' | 'rejected'
   status: string;
+
+  @Column({ nullable: true })
+  applicantId: string;
+
+  @Column({ nullable: true })
+  reviewAnswer: string;
+
+  @Column({ nullable: true })
+  reviewRejectType: string;
+
+  @Column({ nullable: true })
+  reviewRejectReason: string;
+
+  @Column('jsonb', { nullable: true })
+  webhookPayload: any;
 }

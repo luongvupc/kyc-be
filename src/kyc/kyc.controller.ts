@@ -10,6 +10,7 @@ import {
     Get,
     Patch,
     Param,
+    BadRequestException,
   } from '@nestjs/common';
   import { FilesInterceptor } from '@nestjs/platform-express';
   import { diskStorage } from 'multer';
@@ -78,7 +79,13 @@ import {
     // @UseGuards(JwtAuthGuard)
     @Get('sumsub-token')
     async sumsubToken(@Req() req: Request) {
-      return this.kycService.getSumsubToken();
+      // Try to get userId from JWT first, fallback to query param
+      const userId = req.user?.['userId'] || req.query['userId'];
+    
+      if (!userId) {
+        throw new BadRequestException('userId is required');
+      }
+      return this.kycService.getSumsubToken(Number(userId));
     }
 
     @Post('webhook')
