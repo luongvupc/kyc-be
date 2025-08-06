@@ -76,11 +76,11 @@ import {
       return this.kycService.updateStatus(id, 'rejected');
     }
 
-    // @UseGuards(JwtAuthGuard)
+    @UseGuards(JwtAuthGuard)
     @Get('sumsub-token')
     async sumsubToken(@Req() req: Request) {
       // Try to get userId from JWT first, fallback to query param
-      const userId = req.user?.['userId'] || req.query['userId'];
+      const userId = req.user['userId'];
     
       if (!userId) {
         throw new BadRequestException('userId is required');
