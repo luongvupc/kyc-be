@@ -7,7 +7,7 @@ import { ProfileModule } from './profile/profile.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { KycModule } from './kyc/kyc.module';
-import { RateLimiterMiddleware } from './common/middleware/user-rate-limiter.middleware';
+import { RateLimiterMiddleware } from './common/middleware/rate-limiter.middleware';
 
 @Module({
   imports: [UsersModule, ProfileModule, TypeOrmModule.forRoot({
