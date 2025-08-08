@@ -138,7 +138,7 @@ $ npm run start:dev
 - Run redis (rate limitting)
 
 ```
-  docker run --name redis -p 6379:6379 -d redis
+  docker-compose up -d redis
 ```
 
 - Redis monitoring

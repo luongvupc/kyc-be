@@ -8,13 +8,23 @@ import { AuthService } from '../auth/auth.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
 import { KycGuard } from 'src/kyc/kyc.guard';
+import { Reflector } from '@nestjs/core';
+import { RateLimit } from 'src/common/decorators/rate-limit.decorator';
 
 @Controller('users')
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly authService: AuthService,
+    private readonly reflector: Reflector,
   ) {}
+
+  @Get('test-rate-limit')
+  @RateLimit(3, 1 * 60 * 1000) // Custom: 10 requests per minute
+  async testRateLimit() {
+    const rateLimit = this.reflector.get('rateLimit', this.testRateLimit);
+    return 'Rate limit test ' + JSON.stringify(rateLimit);
+  }
 
   @Post()
   create(@Body() createUserDto: CreateUserDto) {
