@@ -138,7 +138,7 @@ $ npm run start:dev
 - Run redis (rate limitting)
 
 ```
-  docker-compose up -d redis
+  docker compose up -d redis
 ```
 
 - Redis monitoring
@@ -147,3 +147,7 @@ $ npm run start:dev
   docker exec -it redis redis-cli
   keys *
 ```
+
+# Notes
+
+- When using the RateLimitGuard, it should be after the JwtAuthGuard @UseGuards(JwtAuthGuard,RateLimitGuard)

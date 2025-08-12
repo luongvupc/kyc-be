@@ -10,6 +10,8 @@ import { Roles } from 'src/auth/roles.decorator';
 import { KycGuard } from 'src/kyc/kyc.guard';
 import { Reflector } from '@nestjs/core';
 import { RateLimit } from 'src/common/decorators/rate-limit.decorator';
+import * as fs from 'fs';
+import { RateLimitGuard } from 'src/common/guards/rate-limit.guard';
 
 @Controller('users')
 export class UsersController {
@@ -19,7 +21,10 @@ export class UsersController {
     private readonly reflector: Reflector,
   ) {}
 
+  
+  
   @Get('test-rate-limit')
+  @UseGuards(JwtAuthGuard,RateLimitGuard)
   @RateLimit(3, 1 * 60 * 1000) // Custom: 10 requests per minute
   async testRateLimit() {
     const rateLimit = this.reflector.get('rateLimit', this.testRateLimit);
