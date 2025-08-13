@@ -8,6 +8,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { KycModule } from './kyc/kyc.module';
 import { RateLimiterMiddleware } from './common/middleware/rate-limiter.middleware';
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 
 @Module({
   imports: [UsersModule, ProfileModule, TypeOrmModule.forRoot({
@@ -22,7 +24,9 @@ import { RateLimiterMiddleware } from './common/middleware/rate-limiter.middlewa
     autoLoadEntities: true,
   }), AuthModule, KycModule],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, 
+    { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor,}
+  ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
