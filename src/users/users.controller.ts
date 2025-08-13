@@ -21,8 +21,6 @@ export class UsersController {
     private readonly reflector: Reflector,
   ) {}
 
-  
-  
   @Get('test-rate-limit')
   @UseGuards(JwtAuthGuard,RateLimitGuard)
   @RateLimit(3, 1 * 60 * 1000) // Custom: 10 requests per minute

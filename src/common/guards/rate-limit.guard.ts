@@ -25,21 +25,19 @@ export class RateLimitGuard implements CanActivate {
 
     const { limit, windowMs } = meta;
 
-    const userId = (request.user as any)?.userId;
-    const route = `${request.method}:${request.originalUrl.split('?')[0]}`;
-    const key = this.rateLimiterService.generateKey(userId, request.ip, route);
     
-    const result = await this.rateLimiterService.checkRateLimit(key, limit, windowMs);
     
-    if (!result.allowed) {
-        request.res.setHeader('Retry-After', result.retryAfter);
-        throw new HttpException('Rate limit exceeded', HttpStatus.TOO_MANY_REQUESTS);
-    }
+    const result = await this.rateLimiterService.checkRateLimit(request, limit, windowMs);
     
     request.res.setHeader('X-RateLimit-Limit', result.limit);
     request.res.setHeader('X-RateLimit-Remaining', result.remaining);
     request.res.setHeader('X-RateLimit-Reset', result.reset);
-    
+
+    if (!result.allowed) {
+      request.res.setHeader('Retry-After', result.retryAfter);
+      throw new HttpException('Rate limit exceeded', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     return true;
   }
 }

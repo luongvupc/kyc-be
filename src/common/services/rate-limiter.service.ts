@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import Redis from 'ioredis';
+import { Request } from 'express';
 
 interface RateRecord {
   count: number;
@@ -23,25 +24,25 @@ export class RateLimiterService {
   private readonly defaultWindowMs = 60 * 1000;
 
   async checkRateLimit(
-    key: string,
+    req: Request,
     limit: number = this.defaultLimit,
     windowMs: number = this.defaultWindowMs,
   ): Promise<RateLimitResult> {
     const now = Date.now();
 
     if (this.useRedis) {
-      return this.checkRedisRateLimit(key, limit, windowMs);
+      return this.checkRedisRateLimit(req, limit, windowMs);
     } else {
-      return this.checkMemoryRateLimit(key, limit, windowMs, now);
+      return this.checkMemoryRateLimit(req, limit, windowMs, now);
     }
   }
 
   private async checkRedisRateLimit(
-    key: string,
+    req: Request,
     limit: number,
     windowMs: number,
   ): Promise<RateLimitResult> {
-    const ttlKey = `rl:${key}`;
+    const ttlKey = this.generateKey(req);
     const current = await this.redis!.get(ttlKey);
 
     if (!current) {
@@ -77,13 +78,14 @@ export class RateLimiterService {
   }
 
   private checkMemoryRateLimit(
-    key: string,
+    req: Request,
     limit: number,
     windowMs: number,
     now: number,
   ): RateLimitResult {
+    const key = this.generateKey(req);
     const record = this.localStore.get(key);
-
+  
     if (!record) {
       this.localStore.set(key, { count: 1, startTime: now });
       return {
@@ -127,10 +129,9 @@ export class RateLimiterService {
     };
   }
 
-  generateKey(userId?: string, ip?: string, route?: string): string {
-    if (userId) {
-      return route ? `user:${userId}:${route}` : `user:${userId}`;
-    }
-    return route ? `ip:${ip}:${route}` : `ip:${ip}`;
+  generateKey(req: Request): string {
+    const userId = (req.user as any)?.userId;
+    const route = `${req.method}:${req.originalUrl.split('?')[0]}`;
+    return userId ? `rate-limit:user:${userId}:${route}` : `rate-limit:ip:${req.ip}:${route}`;
   }
 }

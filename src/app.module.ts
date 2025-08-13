@@ -28,9 +28,7 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(RateLimiterMiddleware)
-      .exclude(
-        { path: 'users/test-rate-limit', method: RequestMethod.ALL }, 
-      )
-      .forRoutes('*');
+      .exclude({path: 'users/test-rate-limit', method: RequestMethod.ALL})
+      .forRoutes('*')
   }
 }
