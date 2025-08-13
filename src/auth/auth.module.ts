@@ -5,13 +5,22 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './jwt.strategy';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
-    JwtModule.register({
-      secret: 'secretKey', // Use .env in real app
-      signOptions: { expiresIn: '1h' },
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: async (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET') || 'your-super-secret-key-change-in-production',
+        signOptions: { 
+          expiresIn: configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m',
+          issuer: configService.get<string>('JWT_ISSUER') || 'your-app-name',
+          audience: configService.get<string>('JWT_AUDIENCE') || 'your-app-users',
+        },
+      }),
+      inject: [ConfigService],
     }),
   ],
   providers: [AuthService, JwtStrategy],

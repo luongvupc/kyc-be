@@ -12,7 +12,6 @@ import { Reflector } from '@nestjs/core';
 import { RateLimit } from 'src/common/decorators/rate-limit.decorator';
 import * as fs from 'fs';
 import { RateLimitGuard } from 'src/common/guards/rate-limit.guard';
-import { SkipLogging } from 'src/common/decorators/skip-logging.decorator';
 
 @Controller('users')
 export class UsersController {

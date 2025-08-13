@@ -3,8 +3,9 @@ import { User } from '../users/entities/user.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { CreateUserDto } from '../users/dto/create-user.dto';
+import { AuthResponseDto, RefreshResponseDto, LogoutResponseDto } from './dto/auth-response.dto';
 
 @Injectable()
 export class AuthService {
@@ -23,10 +24,33 @@ export class AuthService {
     return null;
   }
 
-  async login(user: any) {
+  async login(user: any): Promise<AuthResponseDto> {
     const payload = { sub: user.id, email: user.email, role: user.role };
+    
+    // Generate access token (short-lived)
+    const accessToken = this.jwtService.sign(payload, { expiresIn: '15m' });
+    
+    // Generate refresh token (long-lived)
+    const refreshToken = this.jwtService.sign(
+      { sub: user.id, type: 'refresh' },
+      { expiresIn: '7d' }
+    );
+    
+    // Store refresh token hash in user record (for token invalidation)
+    const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    await this.userRepo.update(user.id, { refreshTokenHash });
+    
     return {
-      access_token: this.jwtService.sign(payload),
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_in: 15 * 60, // 15 minutes in seconds
+      refresh_expires_in: 7 * 24 * 60 * 60, // 7 days in seconds
+      token_type: 'Bearer',
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
     };
   }
 
@@ -58,6 +82,67 @@ export class AuthService {
     return {
       message: 'User registered successfully',
       data: result,
+    };
+  }
+
+  async refreshToken(refreshToken: string): Promise<RefreshResponseDto> {
+    try {
+      // Verify the refresh token
+      const payload = this.jwtService.verify(refreshToken);
+      
+      if (payload.type !== 'refresh') {
+        throw new UnauthorizedException('Invalid token type');
+      }
+
+      // Get user from database
+      const user = await this.userRepo.findOne({ where: { id: payload.sub } });
+      if (!user) {
+        throw new UnauthorizedException('User not found');
+      }
+
+      // Verify refresh token hash
+      const isValidToken = await bcrypt.compare(refreshToken, user.refreshTokenHash);
+      if (!isValidToken) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+
+      // Generate new access token
+      const newPayload = { sub: user.id, email: user.email, role: user.role };
+      const newAccessToken = this.jwtService.sign(newPayload, { expiresIn: '15m' });
+
+      return {
+        access_token: newAccessToken,
+        expires_in: 15 * 60, // 15 minutes in seconds
+        token_type: 'Bearer',
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role,
+        },
+      };
+    } catch (error) {
+      if (error.name === 'TokenExpiredError') {
+        throw new UnauthorizedException('Refresh token expired');
+      }
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+  }
+
+  async logout(userId: number): Promise<LogoutResponseDto> {
+    // Clear the refresh token hash to invalidate all refresh tokens
+    await this.userRepo.update(userId, { refreshTokenHash: null });
+    
+    return {
+      message: 'Logged out successfully',
+    };
+  }
+
+  async logoutAllDevices(userId: number): Promise<LogoutResponseDto> {
+    // Clear the refresh token hash to invalidate all refresh tokens
+    await this.userRepo.update(userId, { refreshTokenHash: null });
+    
+    return {
+      message: 'Logged out from all devices successfully',
     };
   }
 }
