@@ -1,7 +1,8 @@
 // auth.controller.ts
-import { Controller, Post, Body, UnauthorizedException, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Body, UnauthorizedException, UseGuards, Request, Headers } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { TokenBlacklistGuard } from './token-blacklist.guard';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { AuthResponseDto, RefreshResponseDto, LogoutResponseDto } from './dto/auth-response.dto';
 
@@ -24,13 +25,13 @@ export class AuthController {
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
-  async logout(@Request() req: any): Promise<LogoutResponseDto> {
-    return this.authService.logout(req.user.userId);
+  @UseGuards(JwtAuthGuard, TokenBlacklistGuard)
+  async logout(@Request() req: any, @Headers('authorization') authHeader: string): Promise<LogoutResponseDto> {
+    return this.authService.logout(req.user.userId, authHeader);
   }
 
   @Post('logout-all')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, TokenBlacklistGuard)
   async logoutAllDevices(@Request() req: any): Promise<LogoutResponseDto> {
     return this.authService.logoutAllDevices(req.user.userId);
   }

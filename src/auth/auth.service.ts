@@ -6,14 +6,21 @@ import { JwtService } from '@nestjs/jwt';
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { AuthResponseDto, RefreshResponseDto, LogoutResponseDto } from './dto/auth-response.dto';
+import Redis from 'ioredis';
 
 @Injectable()
 export class AuthService {
+  private readonly redis: Redis;
+  private readonly useRedis: boolean;
+
   constructor(
     @InjectRepository(User)
     private userRepo: Repository<User>,
     private jwtService: JwtService,
-  ) {}
+  ) {
+    this.useRedis = process.env.USE_REDIS === 'true';
+    this.redis = this.useRedis ? new Redis(process.env.REDIS_URL) : null;
+  }
 
   async validateUser(email: string, password: string): Promise<any> {
     const user = await this.userRepo.findOne({ where: { email } });
@@ -128,8 +135,31 @@ export class AuthService {
     }
   }
 
-  async logout(userId: number): Promise<LogoutResponseDto> {
-    // Clear the refresh token hash to invalidate all refresh tokens
+  async logout(userId: number, accessToken: string): Promise<LogoutResponseDto> {
+    // Extract token from "Bearer <token>" format
+    const token = accessToken.replace('Bearer ', '');
+    
+    // Add current access token to blacklist
+    if (this.useRedis && this.redis) {
+      try {
+        // Decode JWT to get expiration time
+        const payload = this.decodeJwtPayload(token);
+        if (payload && payload.exp) {
+          const now = Math.floor(Date.now() / 1000);
+          const timeToExpiry = payload.exp - now;
+          
+          if (timeToExpiry > 0) {
+            // Add token to blacklist with TTL matching token expiration
+            await this.redis.setex(`blacklist:${token}`, timeToExpiry, '1');
+            console.log(`Access token blacklisted, expires in ${timeToExpiry} seconds`);
+          }
+        }
+      } catch (error) {
+        console.warn('Could not blacklist token:', error);
+      }
+    }
+    
+    // Clear the refresh token hash to invalidate refresh tokens
     await this.userRepo.update(userId, { refreshTokenHash: null });
     
     return {
@@ -138,11 +168,63 @@ export class AuthService {
   }
 
   async logoutAllDevices(userId: number): Promise<LogoutResponseDto> {
+    // Get user to check if they have any active sessions
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    
     // Clear the refresh token hash to invalidate all refresh tokens
     await this.userRepo.update(userId, { refreshTokenHash: null });
+    
+    // Note: For logoutAllDevices, we can't blacklist specific access tokens
+    // since we don't have access to them. The refresh token invalidation
+    // will prevent new access tokens from being generated.
+    // Access tokens will naturally expire after 15 minutes.
     
     return {
       message: 'Logged out from all devices successfully',
     };
+  }
+
+  /**
+   * Check if a token is blacklisted
+   * @param token The JWT token to check
+   * @returns true if token is blacklisted, false otherwise
+   */
+  async isTokenBlacklisted(token: string): Promise<boolean> {
+    if (!this.useRedis || !this.redis) {
+      return false;
+    }
+
+    try {
+      const blacklistKey = `blacklist:${token}`;
+      const exists = await this.redis.exists(blacklistKey);
+      return exists === 1;
+    } catch (error) {
+      console.error('Error checking token blacklist:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Decode JWT payload without verification (for getting expiration time)
+   * @param token The JWT token to decode
+   * @returns Decoded payload or null if invalid
+   */
+  private decodeJwtPayload(token: string): any {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const jsonPayload = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+      return JSON.parse(jsonPayload);
+    } catch (error) {
+      return null;
+    }
   }
 }
