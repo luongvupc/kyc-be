@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { RateLimiterService } from './services/rate-limiter.service';
-import { RateLimitGuard } from './guards/rate-limit.guard';
+import { EmailService } from './services/email.service';
 
 @Module({
-  providers: [RateLimiterService, RateLimitGuard],
-  exports: [RateLimiterService, RateLimitGuard],
+  providers: [RateLimiterService, EmailService],
+  exports: [RateLimiterService, EmailService],
 })
 export class CommonModule {}

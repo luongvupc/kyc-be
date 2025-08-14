@@ -11,5 +11,13 @@ services:
     command: redis-server --appendonly yes
     restart: unless-stopped
 
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: mailhog
+    ports:
+      - "1025:1025"  # SMTP port
+      - "8025:8025"  # Web UI port
+    restart: unless-stopped
+
 volumes:
   redis_data: 

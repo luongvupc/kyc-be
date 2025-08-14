@@ -19,4 +19,13 @@ export class User {
 
   @Column({ nullable: true })
   refreshTokenHash: string;
+
+  @Column({ default: false })
+  isEmailVerified: boolean;
+
+  @Column({ nullable: true })
+  emailVerificationToken: string;
+
+  @Column({ nullable: true })
+  emailVerificationExpires: Date;
 }

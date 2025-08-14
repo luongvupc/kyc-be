@@ -12,12 +12,14 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { TokenBlacklistGuard } from './auth/token-blacklist.guard';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    CommonModule,
     UsersModule, 
     ProfileModule, 
     TypeOrmModule.forRoot({

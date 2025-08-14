@@ -7,6 +7,8 @@ import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { AuthResponseDto, RefreshResponseDto, LogoutResponseDto } from './dto/auth-response.dto';
 import Redis from 'ioredis';
+import * as crypto from 'crypto';
+import { EmailService } from '../common/services/email.service';
 
 @Injectable()
 export class AuthService {
@@ -17,6 +19,7 @@ export class AuthService {
     @InjectRepository(User)
     private userRepo: Repository<User>,
     private jwtService: JwtService,
+    private emailService: EmailService,
   ) {
     this.useRedis = process.env.USE_REDIS === 'true';
     this.redis = this.useRedis ? new Redis(process.env.REDIS_URL) : null;
@@ -25,6 +28,11 @@ export class AuthService {
   async validateUser(email: string, password: string): Promise<any> {
     const user = await this.userRepo.findOne({ where: { email } });
     if (user && await bcrypt.compare(password, user.password)) {
+      // Check if email is verified
+      if (!user.isEmailVerified) {
+        throw new UnauthorizedException('Please verify your email address before logging in. Check your inbox for a verification email.');
+      }
+      
       const { password, ...result } = user;
       return result;
     }
@@ -74,21 +82,119 @@ export class AuthService {
     // Hash the password
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
 
+    // Generate email verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24); // 24 hours from now
+
     // Create new user
     const newUser = this.userRepo.create({
       ...createUserDto,
       password: hashedPassword,
+      isEmailVerified: false,
+      emailVerificationToken: verificationToken,
+      emailVerificationExpires: verificationExpires,
     });
 
     // Save user to database
     const savedUser = await this.userRepo.save(newUser);
 
-    // Remove password from response
-    const { password, ...result } = savedUser;
+    // Send verification email
+    try {
+      await this.emailService.sendVerificationEmail(
+        savedUser.email,
+        verificationToken,
+        savedUser.name
+      );
+    } catch (error) {
+      console.error('Failed to send verification email:', error);
+      // Don't fail registration if email fails, but log it
+    }
+
+    // Remove sensitive data from response
+    const { password, emailVerificationToken, emailVerificationExpires, ...result } = savedUser;
     
     return {
-      message: 'User registered successfully',
+      message: 'User registered successfully. Please check your email to verify your account.',
       data: result,
+    };
+  }
+
+  /**
+   * Verify user email with token
+   * @param token Verification token
+   * @returns Success message
+   */
+  async verifyEmail(token: string): Promise<{ message: string }> {
+    const user = await this.userRepo.findOne({ 
+      where: { emailVerificationToken: token } 
+    });
+
+    if (!user) {
+      throw new BadRequestException('Invalid verification token');
+    }
+
+    if (user.isEmailVerified) {
+      throw new BadRequestException('Email is already verified');
+    }
+
+    if (user.emailVerificationExpires < new Date()) {
+      throw new BadRequestException('Verification token has expired');
+    }
+
+    // Mark email as verified and clear verification data
+    await this.userRepo.update(user.id, {
+      isEmailVerified: true,
+      emailVerificationToken: null,
+      emailVerificationExpires: null,
+    });
+
+    return {
+      message: 'Email verified successfully! You can now log in to your account.',
+    };
+  }
+
+  /**
+   * Resend verification email
+   * @param email User's email address
+   * @returns Success message
+   */
+  async resendVerificationEmail(email: string): Promise<{ message: string }> {
+    const user = await this.userRepo.findOne({ where: { email } });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    if (user.isEmailVerified) {
+      throw new BadRequestException('Email is already verified');
+    }
+
+    // Generate new verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24);
+
+    // Update user with new verification data
+    await this.userRepo.update(user.id, {
+      emailVerificationToken: verificationToken,
+      emailVerificationExpires: verificationExpires,
+    });
+
+    // Send new verification email
+    try {
+      await this.emailService.sendVerificationEmail(
+        user.email,
+        verificationToken,
+        user.name
+      );
+    } catch (error) {
+      console.error('Failed to send verification email:', error);
+      throw new BadRequestException('Failed to send verification email');
+    }
+
+    return {
+      message: 'Verification email sent successfully. Please check your inbox.',
     };
   }
 
@@ -132,6 +238,18 @@ export class AuthService {
         throw new UnauthorizedException('Refresh token expired');
       }
       throw new UnauthorizedException('Invalid refresh token');
+    }
+  }
+
+  /**
+   * Test email service connection
+   */
+  async testEmailConnection(): Promise<boolean> {
+    try {
+      return await this.emailService.testConnection();
+    } catch (error) {
+      console.error('Email connection test failed:', error);
+      return false;
     }
   }
 
