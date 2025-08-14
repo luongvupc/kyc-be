@@ -10,19 +10,29 @@ import { KycModule } from './kyc/kyc.module';
 import { RateLimiterMiddleware } from './common/middleware/rate-limiter.middleware';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
 
 @Module({
-  imports: [UsersModule, ProfileModule, TypeOrmModule.forRoot({
-    type: 'postgres',
-    host: 'localhost',
-    port: 5432,
-    username: 'postgres',
-    password: 'root',
-    database: 'nestjs',
-    entities: [User],
-    synchronize: true,
-    autoLoadEntities: true,
-  }), AuthModule, KycModule],
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    UsersModule, 
+    ProfileModule, 
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: 'localhost',
+      port: 5432,
+      username: 'postgres',
+      password: 'root',
+      database: 'nestjs',
+      entities: [User],
+      synchronize: true,
+      autoLoadEntities: true,
+    }), 
+    AuthModule, 
+    KycModule
+  ],
   controllers: [AppController],
   providers: [AppService, 
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor,}

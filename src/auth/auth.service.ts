@@ -27,8 +27,8 @@ export class AuthService {
   async login(user: any): Promise<AuthResponseDto> {
     const payload = { sub: user.id, email: user.email, role: user.role };
     
-    // Generate access token (short-lived)
-    const accessToken = this.jwtService.sign(payload, { expiresIn: '15m' });
+    // Generate access token (short-lived) - uses module configuration
+    const accessToken = this.jwtService.sign(payload);
     
     // Generate refresh token (long-lived)
     const refreshToken = this.jwtService.sign(
@@ -106,9 +106,9 @@ export class AuthService {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
-      // Generate new access token
+      // Generate new access token - uses module configuration
       const newPayload = { sub: user.id, email: user.email, role: user.role };
-      const newAccessToken = this.jwtService.sign(newPayload, { expiresIn: '15m' });
+      const newAccessToken = this.jwtService.sign(newPayload);
 
       return {
         access_token: newAccessToken,
