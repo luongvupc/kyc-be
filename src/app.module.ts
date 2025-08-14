@@ -9,8 +9,9 @@ import { AuthModule } from './auth/auth.module';
 import { KycModule } from './kyc/kyc.module';
 import { RateLimiterMiddleware } from './common/middleware/rate-limiter.middleware';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { TokenBlacklistGuard } from './auth/token-blacklist.guard';
 
 @Module({
   imports: [
@@ -34,8 +35,10 @@ import { ConfigModule } from '@nestjs/config';
     KycModule
   ],
   controllers: [AppController],
-  providers: [AppService, 
-    { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor,}
+  providers: [
+    AppService, 
+    { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
+    { provide: APP_GUARD, useClass: TokenBlacklistGuard },
   ],
 })
 export class AppModule implements NestModule {

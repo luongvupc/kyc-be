@@ -6,13 +6,12 @@ import { JwtStrategy } from './jwt.strategy';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TokenBlacklistGuard } from './token-blacklist.guard';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
     JwtModule.registerAsync({
-      imports: [],
+      imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         secret: configService.get<string>('JWT_SECRET') || 'your-super-secret-key-change-in-production',
         signOptions: { 
@@ -24,8 +23,8 @@ import { TokenBlacklistGuard } from './token-blacklist.guard';
       inject: [ConfigService],
     }),
   ],
-  providers: [AuthService, JwtStrategy, TokenBlacklistGuard],
+  providers: [AuthService, JwtStrategy],
   controllers: [AuthController],
-  exports: [AuthService, TokenBlacklistGuard],
+  exports: [AuthService],
 })
 export class AuthModule {}
