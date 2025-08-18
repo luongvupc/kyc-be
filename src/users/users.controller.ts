@@ -1,8 +1,7 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseInterceptors, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { RolesGuard } from 'src/auth/roles.guard';
@@ -11,6 +10,7 @@ import { KycGuard } from 'src/kyc/kyc.guard';
 import { Reflector } from '@nestjs/core';
 import { RateLimit } from 'src/common/decorators/rate-limit.decorator';
 import { RateLimitGuard } from 'src/common/guards/rate-limit.guard';
+import { ForgotPasswordInterceptor, ResetPasswordInterceptor } from 'src/common/interceptors';
 
 @Controller('users')
 export class UsersController {
@@ -84,5 +84,19 @@ export class UsersController {
   @Post('register')
   async register(@Body() dto: CreateUserDto) {
     return this.authService.registerUser(dto); // you create this in auth.service.ts
+  }
+
+  @Post('forgot-password')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(3, 15 * 60 * 1000) // 3 requests per 15 minutes
+  @UseInterceptors(ForgotPasswordInterceptor)
+  async forgotPassword(@Body() body: any) {
+    return this.authService.forgotPassword(body.email);
+  }
+
+  @Post('reset-password')
+  @UseInterceptors(ResetPasswordInterceptor)
+  async resetPassword(@Body() body: any) {
+    return this.authService.resetPassword(body.token, body.newPassword);
   }
 }

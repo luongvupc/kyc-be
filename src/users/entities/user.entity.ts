@@ -28,4 +28,10 @@ export class User {
 
   @Column({ nullable: true })
   emailVerificationExpires: Date;
+
+  @Column({ nullable: true })
+  passwordResetToken: string;
+
+  @Column({ nullable: true })
+  passwordResetExpires: Date;
 }

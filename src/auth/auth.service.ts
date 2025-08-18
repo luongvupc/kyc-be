@@ -242,6 +242,88 @@ export class AuthService {
   }
 
   /**
+   * Forgot password - send password reset email
+   * @param email User's email address
+   * @returns Success message
+   */
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const user = await this.userRepo.findOne({ where: { email } });
+
+    if (!user) {
+      // Don't reveal if user exists or not for security
+      return {
+        message: 'If an account with that email exists, a password reset email has been sent.',
+      };
+    }
+
+    if (!user.isEmailVerified) {
+      throw new BadRequestException('Please verify your email address before requesting a password reset.');
+    }
+
+    // Generate password reset token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    const resetExpires = new Date();
+    resetExpires.setHours(resetExpires.getHours() + 1); // 1 hour from now
+
+    // Update user with reset token
+    await this.userRepo.update(user.id, {
+      passwordResetToken: resetToken,
+      passwordResetExpires: resetExpires,
+    });
+
+    // Send password reset email
+    try {
+      await this.emailService.sendPasswordResetEmail(
+        user.email,
+        resetToken,
+        user.name
+      );
+    } catch (error) {
+      console.error('Failed to send password reset email:', error);
+      throw new BadRequestException('Failed to send password reset email');
+    }
+
+    return {
+      message: 'If an account with that email exists, a password reset email has been sent.',
+    };
+  }
+
+  /**
+   * Reset password with token
+   * @param token Reset token
+   * @param newPassword New password
+   * @returns Success message
+   */
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    const user = await this.userRepo.findOne({ 
+      where: { passwordResetToken: token } 
+    });
+
+    if (!user) {
+      throw new BadRequestException('Invalid reset token');
+    }
+
+    if (user.passwordResetExpires < new Date()) {
+      throw new BadRequestException('Reset token has expired');
+    }
+
+    // Hash the new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update password and clear reset data
+    await this.userRepo.update(user.id, {
+      password: hashedPassword,
+      passwordResetToken: null,
+      passwordResetExpires: null,
+      refreshTokenHash: null, // Invalidate all refresh tokens
+    });
+
+    return {
+      message: 'Password reset successfully! You can now log in with your new password.',
+    };
+  }
+
+  /**
    * Test email service connection
    */
   async testEmailConnection(): Promise<boolean> {
