@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BaseEmailService } from './base-email.service';
-import { verificationEmailTemplate } from '../templates/verification-email.template';
-import { EmailTemplateData } from '../templates/email-templates';
+import { EmailTemplateData } from '../../templates/email-templates';
+import { verificationEmailTemplate } from '../../templates/email/verification-email.template';
 
 @Injectable()
 export class VerificationEmailService extends BaseEmailService {

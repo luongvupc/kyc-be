@@ -1,4 +1,4 @@
-import { EmailTemplate, EmailTemplateData } from './email-templates';
+import { EmailTemplate, EmailTemplateData } from '../email-templates';
 
 export const passwordResetEmailTemplate: EmailTemplate = {
   subject: 'Password Reset Request',

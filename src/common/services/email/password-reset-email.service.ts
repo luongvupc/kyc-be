@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BaseEmailService } from './base-email.service';
-import { passwordResetEmailTemplate } from '../templates/password-reset-email.template';
-import { EmailTemplateData } from '../templates/email-templates';
+import { EmailTemplateData } from '../../templates/email-templates';
+import { passwordResetEmailTemplate } from '../../templates/email/password-reset-email.template';
 
 @Injectable()
 export class PasswordResetEmailService extends BaseEmailService {

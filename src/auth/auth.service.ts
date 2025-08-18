@@ -8,7 +8,7 @@ import { CreateUserDto } from '../users/dto/create-user.dto';
 import { AuthResponseDto, RefreshResponseDto, LogoutResponseDto } from './dto/auth-response.dto';
 import Redis from 'ioredis';
 import * as crypto from 'crypto';
-import { EmailService } from '../common/services/email.service';
+import { EmailService } from '../common/services/email';
 
 @Injectable()
 export class AuthService {
