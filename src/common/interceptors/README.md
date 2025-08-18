@@ -16,8 +16,9 @@ This directory contains interceptors for handling email-related operations with 
 - **Purpose**: Handles password reset requests
 - **Features**:
   - Token validation
-  - Password strength validation
-  - Weak password detection
+  - Advanced password strength validation (5-level scoring system)
+  - Weak password detection with detailed feedback
+  - Pattern and sequence detection
   - Input normalization
   - Secure logging (no sensitive data)
 
@@ -70,7 +71,30 @@ async resetPassword(@Body() body: any) {
 ## Security Features
 
 - Input sanitization
-- Weak password detection
+- Advanced password strength validation (5-level scoring)
+- Weak password detection with detailed feedback
+- Pattern and sequence detection
 - Rate limiting
 - Secure logging
 - Validation before business logic execution
+
+## Password Strength Scoring (1-5)
+
+### Level 1: Basic Requirements
+- Minimum 8 characters
+
+### Level 2: Character Variety
+- Lowercase letters
+- Uppercase letters
+
+### Level 3: Enhanced Security
+- Numbers
+- Special characters
+
+### Level 4: Advanced Security
+- 16+ characters
+- No repeating patterns
+
+### Level 5: Maximum Security
+- No sequential characters
+- Complex pattern avoidance
