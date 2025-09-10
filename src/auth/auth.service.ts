@@ -27,8 +27,22 @@ export class AuthService {
 
   async validateUser(email: string, password: string): Promise<any> {
     const user = await this.userRepo.findOne({ where: { email } });
-    if (user && await bcrypt.compare(password, user.password)) {
-      // Check if email is verified
+    
+    if (!user) {
+      return null;
+    }
+
+    // For OAuth users, skip password verification
+    if (user.oauthProvider && !user.password) {
+      if (!user.isEmailVerified) {
+        throw new UnauthorizedException('Please verify your email address before logging in.');
+      }
+      const { password, ...result } = user;
+      return result;
+    }
+
+    // For regular users, verify password
+    if (user.password && await bcrypt.compare(password, user.password)) {
       if (!user.isEmailVerified) {
         throw new UnauthorizedException('Please verify your email address before logging in. Check your inbox for a verification email.');
       }
@@ -36,6 +50,7 @@ export class AuthService {
       const { password, ...result } = user;
       return result;
     }
+    
     return null;
   }
 
@@ -321,6 +336,108 @@ export class AuthService {
     return {
       message: 'Password reset successfully! You can now log in with your new password.',
     };
+  }
+
+  /**
+   * Handle OAuth user authentication
+   * @param profile OAuth profile from strategy
+   * @param provider OAuth provider name
+   * @returns User object
+   */
+  async handleOAuthUser(profile: any, provider: string): Promise<any> {
+    const { email, firstName, lastName, displayName, id: oauthId } = profile;
+    
+    // Check if user already exists
+    let user = await this.userRepo.findOne({ 
+      where: { email } 
+    });
+
+    if (user) {
+      // Update existing user with OAuth info if not already set
+      if (!user.oauthProvider) {
+        await this.userRepo.update(user.id, {
+          oauthProvider: provider,
+          oauthId: oauthId.toString(),
+          firstName: firstName || user.firstName,
+          lastName: lastName || user.lastName,
+          displayName: displayName || user.displayName,
+          isEmailVerified: true, // OAuth emails are pre-verified
+        });
+        
+        // Refresh user data
+        user = await this.userRepo.findOne({ where: { id: user.id } });
+      }
+    } else {
+      // Create new OAuth user
+      const newUser = this.userRepo.create({
+        email,
+        firstName,
+        lastName,
+        displayName,
+        name: `${firstName || ''} ${lastName || ''}`.trim() || displayName,
+        oauthProvider: provider,
+        oauthId: oauthId.toString(),
+        isEmailVerified: true, // OAuth emails are pre-verified
+        role: 'user',
+      });
+
+      user = await this.userRepo.save(newUser);
+    }
+
+    // Remove sensitive data
+    const { password, emailVerificationToken, emailVerificationExpires, ...result } = user;
+    return result;
+  }
+
+  /**
+   * Get user by ID
+   * @param userId User ID
+   * @returns User object
+   */
+  async getUserById(userId: number): Promise<any> {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+    
+    // Remove sensitive data
+    const { password, emailVerificationToken, emailVerificationExpires, ...result } = user;
+    return result;
+  }
+
+  /**
+   * Unlink OAuth account from user
+   * @param userId User ID
+   * @returns Updated user object
+   */
+  async unlinkOAuthAccount(userId: number): Promise<any> {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    if (!user.oauthProvider) {
+      throw new BadRequestException('User does not have a linked OAuth account');
+    }
+
+    // Check if user has a password set
+    if (!user.password) {
+      throw new BadRequestException('Cannot unlink OAuth account. Please set a password first.');
+    }
+
+    // Remove OAuth information
+    await this.userRepo.update(userId, {
+      oauthProvider: null,
+      oauthId: null,
+      firstName: null,
+      lastName: null,
+      displayName: null,
+    });
+
+    // Return updated user
+    const updatedUser = await this.userRepo.findOne({ where: { id: userId } });
+    const { password, emailVerificationToken, emailVerificationExpires, ...result } = updatedUser;
+    return result;
   }
 
   /**

@@ -1,4 +1,5 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, OneToOne } from 'typeorm';
+import { Kyc } from '../../kyc/entities/kyc.entity';
 
 @Entity()
 export class User {
@@ -11,7 +12,7 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  @Column()
+  @Column({ nullable: true })
   password: string;
 
   @Column({ default: 'user' })
@@ -34,4 +35,22 @@ export class User {
 
   @Column({ nullable: true })
   passwordResetExpires: Date;
+
+  @Column({ nullable: true })
+  oauthProvider: string;
+
+  @Column({ nullable: true })
+  oauthId: string;
+
+  @Column({ nullable: true })
+  firstName: string;
+
+  @Column({ nullable: true })
+  lastName: string;
+
+  @Column({ nullable: true })
+  displayName: string;
+
+  @OneToOne(() => Kyc, kyc => kyc.user)
+  kyc: Kyc;
 }

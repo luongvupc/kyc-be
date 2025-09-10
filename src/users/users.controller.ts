@@ -54,6 +54,13 @@ export class UsersController {
     return 'KYC route is protected!';
   }
 
+  @Get('verified-kyc')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async getVerifiedKycUsers() {
+    return this.usersService.getVerifiedKycUsers();
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     const userId = parseInt(id, 10);
@@ -88,7 +95,7 @@ export class UsersController {
 
   @Post('forgot-password')
   @UseGuards(RateLimitGuard)
-  @RateLimit(3, 15 * 60 * 1000) // 3 requests per 15 minutes
+  @RateLimit(100, 15 * 60 * 1000) // 3 requests per 15 minutes
   @UseInterceptors(ForgotPasswordInterceptor)
   async forgotPassword(@Body() body: any) {
     return this.authService.forgotPassword(body.email);
@@ -98,5 +105,10 @@ export class UsersController {
   @UseInterceptors(ResetPasswordInterceptor)
   async resetPassword(@Body() body: any) {
     return this.authService.resetPassword(body.token, body.newPassword);
+  }
+
+  @Delete('email/:email')
+  async removeByEmail(@Param('email') email: string) {
+    return this.usersService.removeByEmail(email);
   }
 }

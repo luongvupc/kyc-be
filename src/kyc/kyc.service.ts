@@ -68,15 +68,20 @@ export class KycService {
       } 
 
     async getSumsubToken(userId: number) {
+        // Check if Sumsub environment variables are configured
+        const appToken = process.env.SUMSUB_APP_TOKEN;
+        const secretKey = process.env.SUMSUB_SECRET_KEY;
+
+        if (!appToken || !secretKey) {
+            throw new Error('Sumsub configuration missing. Please set SUMSUB_APP_TOKEN and SUMSUB_SECRET_KEY environment variables.');
+        }
+
         // Initialize KYC record if not exists
         let kyc = await this.kycRepo.findOne({ where: { user: { id: userId } }, relations: ['user'] });
         if (!kyc) {
             kyc = this.kycRepo.create({ user: { id: userId }, status: 'pending' });
             await this.kycRepo.save(kyc);
         }
-
-        const appToken = process.env.SUMSUB_APP_TOKEN!;
-        const secretKey = process.env.SUMSUB_SECRET_KEY!;
 
         const ts = Math.floor(Date.now() / 1000).toString();
         // Use userId as externalUserId for Sumsub
@@ -94,36 +99,31 @@ export class KycService {
         const stringToSign = ts + method + path + bodyString;
         const signature = crypto.createHmac('sha256', secretKey).update(stringToSign).digest('hex');
 
-        const headers = {
-            'Content-Type': 'application/json',
-            'X-App-Token': appToken,
-            'X-App-Access-Ts': ts,
-            'X-App-Access-Sig': signature,
-        };
-        console.log('ts:', ts);
-        console.log('bodyString:', bodyString);
-        console.log('stringToSign:', ts + bodyString);
-        console.log('signature:', signature);
-        const response = await firstValueFrom(
-            this.httpService.request({
-                url: 'https://api.sumsub.com/resources/accessTokens/sdk',
-                method: 'POST',
-                headers: {
-                'Content-Type': 'application/json; charset=utf-8',
-                'Content-Length': Buffer.byteLength(bodyString),
-                'X-App-Token': appToken,
-                'X-App-Access-Ts': ts,
-                'X-App-Access-Sig': signature,
-                },
-                data: bodyString,
-                transformRequest: [(data) => data], // ngăn axios tự stringify lần nữa
-            }),
-        );
-        
-        return {
-            token: response.data.token,
-            ttl: response.data.ttl,
-        };
+        try {
+            const response = await firstValueFrom(
+                this.httpService.request({
+                    url: 'https://api.sumsub.com/resources/accessTokens/sdk',
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json; charset=utf-8',
+                        'Content-Length': Buffer.byteLength(bodyString),
+                        'X-App-Token': appToken,
+                        'X-App-Access-Ts': ts,
+                        'X-App-Access-Sig': signature,
+                    },
+                    data: bodyString,
+                    transformRequest: [(data) => data],
+                }),
+            );
+            
+            return {
+                token: response.data.token,
+                ttl: response.data.ttl,
+            };
+        } catch (error) {
+            console.error('Sumsub API Error:', error.response?.data || error.message);
+            throw new Error(`Failed to get Sumsub token: ${error.response?.data?.description || error.message}`);
+        }
     }
 
 

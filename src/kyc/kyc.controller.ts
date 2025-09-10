@@ -79,13 +79,18 @@ import {
     @UseGuards(JwtAuthGuard)
     @Get('sumsub-token')
     async sumsubToken(@Req() req: Request) {
-      // Try to get userId from JWT first, fallback to query param
-      const userId = req.user['userId'];
-    
-      if (!userId) {
-        throw new BadRequestException('userId is required');
+      try {
+        // Try to get userId from JWT first, fallback to query param
+        const userId = req.user['userId'];
+      
+        if (!userId) {
+          throw new BadRequestException('userId is required');
+        }
+        return this.kycService.getSumsubToken(Number(userId));
+      } catch (error) {
+        console.error('Sumsub token error:', error.message);
+        throw new BadRequestException(error.message);
       }
-      return this.kycService.getSumsubToken(Number(userId));
     }
 
     @Post('webhook')
